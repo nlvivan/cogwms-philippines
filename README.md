@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Church of God — World Mission, Philippines
 
-## Getting Started
+The official website for **Church of God, World Mission, Philippines** (Purok 2, New Camiling, Carmen, Davao del Norte), with a built-in admin panel for managing content.
 
-First, run the development server:
+Built with [Next.js](https://nextjs.org) (App Router), TypeScript, and Tailwind CSS. Content is stored in SQLite.
+
+## Features
+
+- **Public site** — hero, beliefs, service times, announcements & upcoming events, latest news, location map, and contact.
+- **Membership registration** — visitors can apply to become a member at `/membership`; requests land in the admin as *pending* for approval.
+- **Admin panel** (`/admin`) — single secure login to manage:
+  - **News posts**, **Events**, and **Announcements** (shown on the homepage)
+  - **Members** directory (private) with **approve / reject** for new registrations
+  - **Website preview** and a **password change** screen
+
+## Getting started
 
 ```bash
+# 1. Install dependencies
+npm install
+
+# 2. Create your environment file
+cp .env.example .env.local
+#    then set SESSION_SECRET (see the comment in the file) 
+
+# 3. Create the database, admin account, and sample content
+#    (prints a one-time random admin password — save it)
+npm run db:seed
+
+# 4. Run the dev server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000 for the site and http://localhost:3000/admin for the admin panel.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Admin
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Log in at `/admin/login` with the username from `.env.local` and the password printed by `npm run db:seed`.
+- Change your password any time under **Admin → Settings**.
+- Forgot the password? Run `npm run db:reset-password` to set a new random one.
 
-## Learn More
+## Tech notes
 
-To learn more about Next.js, take a look at the following resources:
+- **Database:** SQLite via `better-sqlite3`, stored at `data/church.db` (gitignored). The schema is created automatically on first run.
+- **Auth:** password hashing with `bcryptjs`; session is a signed, HTTP-only JWT cookie (`jose`); all `/admin` routes are protected by middleware.
+- **Secrets:** live only in `.env.local` (gitignored). Never commit real secrets.
+- Member information is private and is never shown on the public website.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deployment
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+For production, set a fresh `SESSION_SECRET`, serve over HTTPS (the session cookie becomes `Secure` automatically), and ensure the `data/` directory is writable and persisted.

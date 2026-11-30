@@ -3,19 +3,142 @@
 @tailwind utilities;
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Navy + gold identity — reverent, welcoming */
+  --bg: #f8f6f0;
+  --surface: #efeadd;
+  --card: #ffffff;
+  --fg: #16233b;
+  --muted: #55627a;
+  --border: #e3ddcd;
+
+  --navy: #13315c;
+  --navy-deep: #0b2545;
+  --navy-soft: #2e5080;
+
+  --gold: #c19a3e;
+  --gold-soft: #e7cf96;
+  --gold-ink: #8a6d22;
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #0a1526;
+  --surface: #0e1d33;
+  --card: #122441;
+  --fg: #eaf0fb;
+  --muted: #9fb0cc;
+  --border: #22375c;
+
+  --navy: #4f7bc4;
+  --navy-deep: #081020;
+  --navy-soft: #7ba0d8;
+
+  --gold: #d9b65e;
+  --gold-soft: #e7cf96;
+  --gold-ink: #e7cf96;
+
+  color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root:not([data-theme="light"]) {
+    --bg: #0a1526;
+    --surface: #0e1d33;
+    --card: #122441;
+    --fg: #eaf0fb;
+    --muted: #9fb0cc;
+    --border: #22375c;
+
+    --navy: #4f7bc4;
+    --navy-deep: #081020;
+    --navy-soft: #7ba0d8;
+
+    --gold: #d9b65e;
+    --gold-soft: #e7cf96;
+    --gold-ink: #e7cf96;
+
+    color-scheme: dark;
+  }
+}
+
+* {
+  border-color: var(--border);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
   }
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body), Georgia, serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading), Georgia, serif;
+  text-wrap: balance;
+}
+
+.font-display {
+  font-family: var(--font-display), Georgia, serif;
+}
+
+::selection {
+  background: var(--gold-soft);
+  color: var(--navy-deep);
+}
+
+/* Shared helpers */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gold-ink);
+}
+
+.eyebrow::before {
+  content: "";
+  width: 28px;
+  height: 1px;
+  background: var(--gold);
+}
+
+[data-theme="dark"] .eyebrow {
+  color: var(--gold);
+}
+
+a,
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--navy-soft);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
