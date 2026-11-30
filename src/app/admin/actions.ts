@@ -26,6 +26,9 @@ import {
   deleteMember,
   approveMember,
   rejectMember,
+  setPrayerStatus,
+  deletePrayerRequest,
+  type PrayerStatus,
 } from "@/lib/content";
 
 type FormState = { error?: string; ok?: boolean } | undefined;
@@ -215,4 +218,26 @@ export async function rejectMemberAction(fd: FormData): Promise<void> {
   rejectMember(Number(str(fd, "id")));
   revalidatePath("/admin", "layout");
   redirect("/admin/members");
+}
+
+/* --------------------------- Prayer requests -------------------------- */
+
+const PRAYER_STATUSES: PrayerStatus[] = ["new", "prayed", "archived"];
+
+export async function setPrayerStatusAction(fd: FormData): Promise<void> {
+  await requireAdmin();
+  const id = Number(str(fd, "id"));
+  const status = str(fd, "status") as PrayerStatus;
+  if (PRAYER_STATUSES.includes(status)) {
+    setPrayerStatus(id, status);
+  }
+  revalidatePath("/admin", "layout");
+  redirect(str(fd, "redirect") || "/admin/prayer");
+}
+
+export async function deletePrayerAction(fd: FormData): Promise<void> {
+  await requireAdmin();
+  deletePrayerRequest(Number(str(fd, "id")));
+  revalidatePath("/admin", "layout");
+  redirect("/admin/prayer");
 }

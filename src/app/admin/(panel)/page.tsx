@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { counts, countPendingMembers } from "@/lib/content";
+import { counts, countPendingMembers, countNewPrayers } from "@/lib/content";
 import { currentAdmin } from "@/lib/auth";
 import { PageHeader } from "./ui";
 
@@ -9,6 +9,7 @@ export default async function Dashboard() {
   const admin = await currentAdmin();
   const c = counts();
   const pending = countPendingMembers();
+  const newPrayers = countNewPrayers();
 
   const cards: Array<{
     href: string;
@@ -27,6 +28,13 @@ export default async function Dashboard() {
       desc: "Your private church directory.",
       badge: pending > 0 ? `${pending} pending` : undefined,
     },
+    {
+      href: "/admin/prayer",
+      label: "Prayer Requests",
+      count: c.prayers,
+      desc: "Requests sent from the website.",
+      badge: newPrayers > 0 ? `${newPrayers} new` : undefined,
+    },
   ];
 
   return (
@@ -36,7 +44,7 @@ export default async function Dashboard() {
         subtitle="Manage what appears on your church website."
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => (
           <Link
             key={card.href}

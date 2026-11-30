@@ -9,6 +9,7 @@ const links = [
   { href: "/admin/events", label: "Events" },
   { href: "/admin/announcements", label: "Announcements" },
   { href: "/admin/members", label: "Members" },
+  { href: "/admin/prayer", label: "Prayer Requests" },
   { href: "/admin/preview", label: "Preview Website" },
   { href: "/admin/settings", label: "Settings" },
 ];

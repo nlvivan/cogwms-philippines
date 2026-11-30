@@ -68,6 +68,16 @@ function createConnection(): Database.Database {
       active       INTEGER NOT NULL DEFAULT 1,
       created_at   TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS prayer_requests (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      name        TEXT,              -- optional; blank = anonymous
+      email       TEXT,
+      phone       TEXT,
+      request     TEXT NOT NULL,
+      status      TEXT NOT NULL DEFAULT 'new',  -- new | prayed | archived
+      created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 
   // Lightweight migrations for databases created before a column existed.

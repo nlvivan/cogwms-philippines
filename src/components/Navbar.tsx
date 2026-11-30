@@ -11,6 +11,7 @@ const links = [
   { href: "/#events", label: "Events" },
   { href: "/#news", label: "News" },
   { href: "/membership", label: "Membership" },
+  { href: "/prayer", label: "Prayer" },
 ];
 
 export default function Navbar() {
@@ -38,7 +39,7 @@ export default function Navbar() {
           <Logo variant="light" />
         </a>
 
-        <div className="hidden items-center gap-8 lg:flex">
+        <div className="hidden items-center gap-6 lg:flex">
           {links.map((l) => (
             <a
               key={l.href}

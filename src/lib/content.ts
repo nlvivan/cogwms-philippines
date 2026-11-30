@@ -92,6 +92,25 @@ export type RegistrationInput = {
   notes?: string | null;
 };
 
+export type PrayerStatus = "new" | "prayed" | "archived";
+
+export type PrayerRequest = {
+  id: number;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  request: string;
+  status: PrayerStatus;
+  created_at: string;
+};
+
+export type PrayerInput = {
+  name?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  request: string;
+};
+
 const bool = (v: boolean | undefined, dflt = true) =>
   (v ?? dflt) ? 1 : 0;
 
@@ -375,6 +394,67 @@ function memberParams(input: MemberInput) {
   };
 }
 
+/* -------------------------- Prayer requests --------------------------- */
+
+export function listPrayerRequests(
+  opts: { status?: PrayerStatus } = {},
+): PrayerRequest[] {
+  if (opts.status) {
+    return db
+      .prepare(
+        `SELECT * FROM prayer_requests WHERE status = ?
+          ORDER BY datetime(created_at) DESC, id DESC`,
+      )
+      .all(opts.status) as PrayerRequest[];
+  }
+  return db
+    .prepare(
+      `SELECT * FROM prayer_requests
+        ORDER BY (status = 'new') DESC, datetime(created_at) DESC, id DESC`,
+    )
+    .all() as PrayerRequest[];
+}
+
+export function getPrayerRequest(id: number): PrayerRequest | undefined {
+  return db.prepare("SELECT * FROM prayer_requests WHERE id = ?").get(id) as
+    | PrayerRequest
+    | undefined;
+}
+
+export function createPrayerRequest(input: PrayerInput): number {
+  const info = db
+    .prepare(
+      `INSERT INTO prayer_requests (name, email, phone, request)
+       VALUES (@name, @email, @phone, @request)`,
+    )
+    .run({
+      name: input.name || null,
+      email: input.email || null,
+      phone: input.phone || null,
+      request: input.request,
+    });
+  return Number(info.lastInsertRowid);
+}
+
+export function setPrayerStatus(id: number, status: PrayerStatus): void {
+  db.prepare("UPDATE prayer_requests SET status = ? WHERE id = ?").run(
+    status,
+    id,
+  );
+}
+
+export function deletePrayerRequest(id: number): void {
+  db.prepare("DELETE FROM prayer_requests WHERE id = ?").run(id);
+}
+
+export function countNewPrayers(): number {
+  return (
+    db
+      .prepare("SELECT COUNT(*) AS c FROM prayer_requests WHERE status = 'new'")
+      .get() as { c: number }
+  ).c;
+}
+
 /* ------------------------------ Counts -------------------------------- */
 
 export function counts() {
@@ -385,5 +465,6 @@ export function counts() {
     events: one("events"),
     announcements: one("announcements"),
     members: one("members"),
+    prayers: one("prayer_requests"),
   };
 }
