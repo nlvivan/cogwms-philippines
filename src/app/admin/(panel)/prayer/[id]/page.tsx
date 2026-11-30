@@ -26,7 +26,7 @@ export default async function PrayerDetail({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const r = getPrayerRequest(Number(id));
+  const r = await getPrayerRequest(Number(id));
   if (!r) notFound();
 
   return (

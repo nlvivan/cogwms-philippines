@@ -1,7 +1,7 @@
 import "server-only";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
-import { db } from "./db";
+import { getDb } from "./db";
 import {
   SESSION_COOKIE,
   SESSION_MAX_AGE,
@@ -28,10 +28,13 @@ export async function verifyPassword(
   return bcrypt.compare(plain, hash);
 }
 
-function getAdminByUsername(username: string): Admin | undefined {
-  return db
-    .prepare("SELECT id, username, password_hash FROM admins WHERE username = ?")
-    .get(username) as Admin | undefined;
+async function getAdminByUsername(username: string): Promise<Admin | undefined> {
+  const db = await getDb();
+  const rs = await db.execute({
+    sql: "SELECT id, username, password_hash FROM admins WHERE username = ?",
+    args: [username],
+  });
+  return rs.rows[0] as unknown as Admin | undefined;
 }
 
 /**
@@ -42,12 +45,34 @@ export async function authenticate(
   username: string,
   password: string,
 ): Promise<Admin | null> {
-  const admin = getAdminByUsername(username);
+  const admin = await getAdminByUsername(username);
   const hash =
     admin?.password_hash ??
     "$2a$12$0000000000000000000000000000000000000000000000000000a"; // dummy
   const ok = await verifyPassword(password, hash);
   return ok && admin ? admin : null;
+}
+
+/** Verify a user's current password (used before allowing a change). */
+export async function verifyAdminPassword(
+  username: string,
+  password: string,
+): Promise<boolean> {
+  const admin = await getAdminByUsername(username);
+  if (!admin) return false;
+  return verifyPassword(password, admin.password_hash);
+}
+
+export async function updateAdminPassword(
+  username: string,
+  newPassword: string,
+): Promise<void> {
+  const db = await getDb();
+  const hash = await hashPassword(newPassword);
+  await db.execute({
+    sql: "UPDATE admins SET password_hash = ? WHERE username = ?",
+    args: [hash, username],
+  });
 }
 
 export async function startSession(username: string): Promise<void> {

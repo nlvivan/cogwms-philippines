@@ -4,8 +4,8 @@ import { PageHeader, LinkButton, Pill } from "../ui";
 
 export const dynamic = "force-dynamic";
 
-export default function AnnouncementsList() {
-  const items = listAnnouncements();
+export default async function AnnouncementsList() {
+  const items = await listAnnouncements();
 
   return (
     <>

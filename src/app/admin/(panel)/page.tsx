@@ -6,10 +6,12 @@ import { PageHeader } from "./ui";
 export const dynamic = "force-dynamic";
 
 export default async function Dashboard() {
-  const admin = await currentAdmin();
-  const c = counts();
-  const pending = countPendingMembers();
-  const newPrayers = countNewPrayers();
+  const [admin, c, pending, newPrayers] = await Promise.all([
+    currentAdmin(),
+    counts(),
+    countPendingMembers(),
+    countNewPrayers(),
+  ]);
 
   const cards: Array<{
     href: string;

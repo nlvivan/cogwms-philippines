@@ -56,9 +56,11 @@ function TagIcon({ name }: { name: string }) {
   );
 }
 
-export default function Announcements() {
-  const events = listUpcomingEvents(6);
-  const announcements = listAnnouncements({ onlyPublished: true });
+export default async function Announcements() {
+  const [events, announcements] = await Promise.all([
+    listUpcomingEvents(6),
+    listAnnouncements({ onlyPublished: true }),
+  ]);
 
   return (
     <section id="events" className="bg-surface">

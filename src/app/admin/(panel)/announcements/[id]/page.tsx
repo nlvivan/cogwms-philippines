@@ -13,7 +13,7 @@ export default async function EditAnnouncement({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const announcement = getAnnouncement(Number(id));
+  const announcement = await getAnnouncement(Number(id));
   if (!announcement) notFound();
 
   return (

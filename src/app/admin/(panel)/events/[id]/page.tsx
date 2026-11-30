@@ -13,7 +13,7 @@ export default async function EditEvent({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const event = getEvent(Number(id));
+  const event = await getEvent(Number(id));
   if (!event) notFound();
 
   return (

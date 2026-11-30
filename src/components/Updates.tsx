@@ -4,8 +4,8 @@ import { listPosts } from "@/lib/content";
 /**
  * Latest News — rendered from posts managed in the admin panel (/admin/posts).
  */
-export default function Updates() {
-  const updates = listPosts({ onlyPublished: true });
+export default async function Updates() {
+  const updates = await listPosts({ onlyPublished: true });
 
   return (
     <section id="news">

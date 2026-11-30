@@ -7,10 +7,9 @@ import {
   startSession,
   endSession,
   requireAdmin,
-  hashPassword,
-  verifyPassword,
+  verifyAdminPassword,
+  updateAdminPassword,
 } from "@/lib/auth";
-import { db } from "@/lib/db";
 import {
   createPost,
   updatePost,
@@ -89,18 +88,11 @@ export async function changePasswordAction(
     return { error: "New password and confirmation do not match." };
   }
 
-  const row = db
-    .prepare("SELECT password_hash FROM admins WHERE username = ?")
-    .get(username) as { password_hash: string } | undefined;
-  if (!row || !(await verifyPassword(current, row.password_hash))) {
+  if (!(await verifyAdminPassword(username, current))) {
     return { error: "Your current password is incorrect." };
   }
 
-  const hash = await hashPassword(next);
-  db.prepare("UPDATE admins SET password_hash = ? WHERE username = ?").run(
-    hash,
-    username,
-  );
+  await updateAdminPassword(username, next);
   return { ok: true };
 }
 
@@ -116,15 +108,15 @@ export async function savePostAction(fd: FormData): Promise<void> {
     date_label: str(fd, "date_label"),
     published: checked(fd, "published"),
   };
-  if (id) updatePost(id, data);
-  else createPost(data);
+  if (id) await updatePost(id, data);
+  else await createPost(data);
   refresh();
   redirect("/admin/posts");
 }
 
 export async function deletePostAction(fd: FormData): Promise<void> {
   await requireAdmin();
-  deletePost(Number(str(fd, "id")));
+  await deletePost(Number(str(fd, "id")));
   refresh();
   redirect("/admin/posts");
 }
@@ -141,15 +133,15 @@ export async function saveEventAction(fd: FormData): Promise<void> {
     place: str(fd, "place"),
     published: checked(fd, "published"),
   };
-  if (id) updateEvent(id, data);
-  else createEvent(data);
+  if (id) await updateEvent(id, data);
+  else await createEvent(data);
   refresh();
   redirect("/admin/events");
 }
 
 export async function deleteEventAction(fd: FormData): Promise<void> {
   await requireAdmin();
-  deleteEvent(Number(str(fd, "id")));
+  await deleteEvent(Number(str(fd, "id")));
   refresh();
   redirect("/admin/events");
 }
@@ -164,15 +156,15 @@ export async function saveAnnouncementAction(fd: FormData): Promise<void> {
     text: str(fd, "text"),
     published: checked(fd, "published"),
   };
-  if (id) updateAnnouncement(id, data);
-  else createAnnouncement(data);
+  if (id) await updateAnnouncement(id, data);
+  else await createAnnouncement(data);
   refresh();
   redirect("/admin/announcements");
 }
 
 export async function deleteAnnouncementAction(fd: FormData): Promise<void> {
   await requireAdmin();
-  deleteAnnouncement(Number(str(fd, "id")));
+  await deleteAnnouncement(Number(str(fd, "id")));
   refresh();
   redirect("/admin/announcements");
 }
@@ -193,29 +185,29 @@ export async function saveMemberAction(fd: FormData): Promise<void> {
     notes: str(fd, "notes"),
     active: checked(fd, "active"),
   };
-  if (id) updateMember(id, data);
-  else createMember(data);
+  if (id) await updateMember(id, data);
+  else await createMember(data);
   revalidatePath("/admin", "layout");
   redirect("/admin/members");
 }
 
 export async function deleteMemberAction(fd: FormData): Promise<void> {
   await requireAdmin();
-  deleteMember(Number(str(fd, "id")));
+  await deleteMember(Number(str(fd, "id")));
   revalidatePath("/admin", "layout");
   redirect("/admin/members");
 }
 
 export async function approveMemberAction(fd: FormData): Promise<void> {
   await requireAdmin();
-  approveMember(Number(str(fd, "id")));
+  await approveMember(Number(str(fd, "id")));
   revalidatePath("/admin", "layout");
   redirect("/admin/members");
 }
 
 export async function rejectMemberAction(fd: FormData): Promise<void> {
   await requireAdmin();
-  rejectMember(Number(str(fd, "id")));
+  await rejectMember(Number(str(fd, "id")));
   revalidatePath("/admin", "layout");
   redirect("/admin/members");
 }
@@ -229,7 +221,7 @@ export async function setPrayerStatusAction(fd: FormData): Promise<void> {
   const id = Number(str(fd, "id"));
   const status = str(fd, "status") as PrayerStatus;
   if (PRAYER_STATUSES.includes(status)) {
-    setPrayerStatus(id, status);
+    await setPrayerStatus(id, status);
   }
   revalidatePath("/admin", "layout");
   redirect(str(fd, "redirect") || "/admin/prayer");
@@ -237,7 +229,7 @@ export async function setPrayerStatusAction(fd: FormData): Promise<void> {
 
 export async function deletePrayerAction(fd: FormData): Promise<void> {
   await requireAdmin();
-  deletePrayerRequest(Number(str(fd, "id")));
+  await deletePrayerRequest(Number(str(fd, "id")));
   revalidatePath("/admin", "layout");
   redirect("/admin/prayer");
 }

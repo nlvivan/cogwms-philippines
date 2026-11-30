@@ -28,7 +28,7 @@ export async function submitPrayerAction(
     return { error: "That looks too long — please shorten it a little." };
   }
 
-  createPrayerRequest({ name, email, phone, request });
+  await createPrayerRequest({ name, email, phone, request });
 
   revalidatePath("/admin", "layout");
 

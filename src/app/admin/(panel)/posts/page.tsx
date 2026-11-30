@@ -4,8 +4,8 @@ import { PageHeader, LinkButton, Pill } from "../ui";
 
 export const dynamic = "force-dynamic";
 
-export default function PostsList() {
-  const posts = listPosts();
+export default async function PostsList() {
+  const posts = await listPosts();
 
   return (
     <>

@@ -41,11 +41,32 @@ Open http://localhost:3000 for the site and http://localhost:3000/admin for the 
 
 ## Tech notes
 
-- **Database:** SQLite via `better-sqlite3`, stored at `data/church.db` (gitignored). The schema is created automatically on first run.
+- **Database:** libSQL (`@libsql/client`). Local dev uses a SQLite file at `data/church.db` (gitignored); production uses [Turso](https://turso.tech) via `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN`. The schema is created automatically on first run.
 - **Auth:** password hashing with `bcryptjs`; session is a signed, HTTP-only JWT cookie (`jose`); all `/admin` routes are protected by middleware.
 - **Secrets:** live only in `.env.local` (gitignored). Never commit real secrets.
 - Member information is private and is never shown on the public website.
 
-## Deployment
+## Deployment (Vercel + Turso)
 
-For production, set a fresh `SESSION_SECRET`, serve over HTTPS (the session cookie becomes `Secure` automatically), and ensure the `data/` directory is writable and persisted.
+The app is built to deploy free on **Vercel** with a **Turso** database.
+
+1. **Create a Turso database** (free) and copy its URL + auth token:
+   ```bash
+   # install the Turso CLI, then:
+   turso auth signup
+   turso db create cogwms
+   turso db show cogwms --url          # -> TURSO_DATABASE_URL
+   turso db tokens create cogwms       # -> TURSO_AUTH_TOKEN
+   ```
+2. **Seed the Turso database** once (creates the admin + sample content, prints a one-time password). Put the two Turso values and `SESSION_SECRET`/`ADMIN_USERNAME` in `.env.local`, then:
+   ```bash
+   npm run db:seed
+   ```
+3. **Deploy on Vercel:** import this GitHub repo at [vercel.com](https://vercel.com), and add these Environment Variables:
+   - `SESSION_SECRET` — a long random string
+   - `ADMIN_USERNAME` — e.g. `admin`
+   - `TURSO_DATABASE_URL` — from step 1
+   - `TURSO_AUTH_TOKEN` — from step 1
+4. Deploy. Over HTTPS the session cookie is automatically `Secure`.
+
+See `DEPLOY.md` for the full step-by-step walkthrough.

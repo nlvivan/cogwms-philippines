@@ -15,8 +15,8 @@ function fmt(iso: string) {
   });
 }
 
-export default function EventsList() {
-  const events = listEvents();
+export default async function EventsList() {
+  const events = await listEvents();
   const today = new Date().toISOString().slice(0, 10);
 
   return (

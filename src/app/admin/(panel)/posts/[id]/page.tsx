@@ -13,7 +13,7 @@ export default async function EditPost({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const post = getPost(Number(id));
+  const post = await getPost(Number(id));
   if (!post) notFound();
 
   return (

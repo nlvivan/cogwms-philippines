@@ -17,7 +17,7 @@ export default async function EditMember({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const member = getMember(Number(id));
+  const member = await getMember(Number(id));
   if (!member) notFound();
 
   return (

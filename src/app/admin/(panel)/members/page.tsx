@@ -46,8 +46,10 @@ export default async function MembersList({
     status === "pending" || status === "approved" || status === "rejected"
       ? status
       : undefined;
-  const members = listMembers({ search: q, status: validStatus });
-  const pending = countPendingMembers();
+  const [members, pending] = await Promise.all([
+    listMembers({ search: q, status: validStatus }),
+    countPendingMembers(),
+  ]);
 
   return (
     <>

@@ -32,7 +32,7 @@ export async function registerMemberAction(
     return { error: "That looks too long — please shorten your details." };
   }
 
-  registerMember({ full_name, email, phone, address, notes });
+  await registerMember({ full_name, email, phone, address, notes });
 
   // Let the admin's pending count refresh.
   revalidatePath("/admin", "layout");

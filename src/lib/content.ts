@@ -1,5 +1,6 @@
 import "server-only";
-import { db } from "./db";
+import { getDb } from "./db";
+import type { InValue } from "@libsql/client";
 
 /* ------------------------------- Types -------------------------------- */
 
@@ -17,7 +18,7 @@ export type Post = {
 export type EventRow = {
   id: number;
   title: string;
-  event_date: string; // YYYY-MM-DD
+  event_date: string;
   time_label: string | null;
   place: string | null;
   published: number;
@@ -111,360 +112,300 @@ export type PrayerInput = {
   request: string;
 };
 
-const bool = (v: boolean | undefined, dflt = true) =>
+/* ------------------------------ Helpers ------------------------------- */
+
+const bool = (v: boolean | undefined, dflt = true): number =>
   (v ?? dflt) ? 1 : 0;
+
+const nn = (v: string | null | undefined): string | null => v || null;
+
+async function all<T>(sql: string, args: InValue[] = []): Promise<T[]> {
+  const db = await getDb();
+  const rs = await db.execute({ sql, args });
+  return rs.rows as unknown as T[];
+}
+
+async function one<T>(sql: string, args: InValue[] = []): Promise<T | undefined> {
+  const rows = await all<T>(sql, args);
+  return rows[0];
+}
+
+async function run(sql: string, args: InValue[] = []): Promise<number> {
+  const db = await getDb();
+  const rs = await db.execute({ sql, args });
+  return Number(rs.lastInsertRowid ?? 0);
+}
+
+async function count(table: string, where = ""): Promise<number> {
+  const row = await one<{ c: number }>(
+    `SELECT COUNT(*) AS c FROM ${table} ${where}`,
+  );
+  return row?.c ?? 0;
+}
 
 /* ------------------------------- Posts -------------------------------- */
 
-export function listPosts(opts: { onlyPublished?: boolean } = {}): Post[] {
+export function listPosts(opts: { onlyPublished?: boolean } = {}): Promise<Post[]> {
   const where = opts.onlyPublished ? "WHERE published = 1" : "";
-  return db
-    .prepare(
-      `SELECT * FROM posts ${where} ORDER BY sort ASC, datetime(created_at) DESC, id DESC`,
-    )
-    .all() as Post[];
+  return all<Post>(
+    `SELECT * FROM posts ${where} ORDER BY sort ASC, datetime(created_at) DESC, id DESC`,
+  );
 }
 
-export function getPost(id: number): Post | undefined {
-  return db.prepare("SELECT * FROM posts WHERE id = ?").get(id) as
-    | Post
-    | undefined;
+export function getPost(id: number): Promise<Post | undefined> {
+  return one<Post>("SELECT * FROM posts WHERE id = ?", [id]);
 }
 
-export function createPost(input: PostInput): number {
-  const info = db
-    .prepare(
-      `INSERT INTO posts (title, body, verse, date_label, published)
-       VALUES (@title, @body, @verse, @date_label, @published)`,
-    )
-    .run({
-      title: input.title,
-      body: input.body,
-      verse: input.verse || null,
-      date_label: input.date_label || null,
-      published: bool(input.published),
-    });
-  return Number(info.lastInsertRowid);
+export function createPost(input: PostInput): Promise<number> {
+  return run(
+    `INSERT INTO posts (title, body, verse, date_label, published)
+     VALUES (?, ?, ?, ?, ?)`,
+    [input.title, input.body, nn(input.verse), nn(input.date_label), bool(input.published)],
+  );
 }
 
-export function updatePost(id: number, input: PostInput): void {
-  db.prepare(
-    `UPDATE posts
-       SET title = @title, body = @body, verse = @verse,
-           date_label = @date_label, published = @published
-     WHERE id = @id`,
-  ).run({
-    id,
-    title: input.title,
-    body: input.body,
-    verse: input.verse || null,
-    date_label: input.date_label || null,
-    published: bool(input.published),
-  });
+export async function updatePost(id: number, input: PostInput): Promise<void> {
+  await run(
+    `UPDATE posts SET title = ?, body = ?, verse = ?, date_label = ?, published = ?
+     WHERE id = ?`,
+    [input.title, input.body, nn(input.verse), nn(input.date_label), bool(input.published), id],
+  );
 }
 
-export function deletePost(id: number): void {
-  db.prepare("DELETE FROM posts WHERE id = ?").run(id);
+export async function deletePost(id: number): Promise<void> {
+  await run("DELETE FROM posts WHERE id = ?", [id]);
 }
 
 /* ------------------------------- Events ------------------------------- */
 
-export function listEvents(opts: { onlyPublished?: boolean } = {}): EventRow[] {
+export function listEvents(opts: { onlyPublished?: boolean } = {}): Promise<EventRow[]> {
   const where = opts.onlyPublished ? "WHERE published = 1" : "";
-  return db
-    .prepare(`SELECT * FROM events ${where} ORDER BY date(event_date) ASC, id ASC`)
-    .all() as EventRow[];
+  return all<EventRow>(
+    `SELECT * FROM events ${where} ORDER BY date(event_date) ASC, id ASC`,
+  );
 }
 
-/** Published events today or later, for the public site. */
-export function listUpcomingEvents(limit = 6): EventRow[] {
-  return db
-    .prepare(
-      `SELECT * FROM events
-        WHERE published = 1 AND date(event_date) >= date('now','localtime')
-        ORDER BY date(event_date) ASC
-        LIMIT ?`,
-    )
-    .all(limit) as EventRow[];
+export function listUpcomingEvents(limit = 6): Promise<EventRow[]> {
+  return all<EventRow>(
+    `SELECT * FROM events
+      WHERE published = 1 AND date(event_date) >= date('now','localtime')
+      ORDER BY date(event_date) ASC
+      LIMIT ?`,
+    [limit],
+  );
 }
 
-export function getEvent(id: number): EventRow | undefined {
-  return db.prepare("SELECT * FROM events WHERE id = ?").get(id) as
-    | EventRow
-    | undefined;
+export function getEvent(id: number): Promise<EventRow | undefined> {
+  return one<EventRow>("SELECT * FROM events WHERE id = ?", [id]);
 }
 
-export function createEvent(input: EventInput): number {
-  const info = db
-    .prepare(
-      `INSERT INTO events (title, event_date, time_label, place, published)
-       VALUES (@title, @event_date, @time_label, @place, @published)`,
-    )
-    .run({
-      title: input.title,
-      event_date: input.event_date,
-      time_label: input.time_label || null,
-      place: input.place || null,
-      published: bool(input.published),
-    });
-  return Number(info.lastInsertRowid);
+export function createEvent(input: EventInput): Promise<number> {
+  return run(
+    `INSERT INTO events (title, event_date, time_label, place, published)
+     VALUES (?, ?, ?, ?, ?)`,
+    [input.title, input.event_date, nn(input.time_label), nn(input.place), bool(input.published)],
+  );
 }
 
-export function updateEvent(id: number, input: EventInput): void {
-  db.prepare(
-    `UPDATE events
-       SET title = @title, event_date = @event_date, time_label = @time_label,
-           place = @place, published = @published
-     WHERE id = @id`,
-  ).run({
-    id,
-    title: input.title,
-    event_date: input.event_date,
-    time_label: input.time_label || null,
-    place: input.place || null,
-    published: bool(input.published),
-  });
+export async function updateEvent(id: number, input: EventInput): Promise<void> {
+  await run(
+    `UPDATE events SET title = ?, event_date = ?, time_label = ?, place = ?, published = ?
+     WHERE id = ?`,
+    [input.title, input.event_date, nn(input.time_label), nn(input.place), bool(input.published), id],
+  );
 }
 
-export function deleteEvent(id: number): void {
-  db.prepare("DELETE FROM events WHERE id = ?").run(id);
+export async function deleteEvent(id: number): Promise<void> {
+  await run("DELETE FROM events WHERE id = ?", [id]);
 }
 
 /* --------------------------- Announcements ---------------------------- */
 
 export function listAnnouncements(
   opts: { onlyPublished?: boolean } = {},
-): Announcement[] {
+): Promise<Announcement[]> {
   const where = opts.onlyPublished ? "WHERE published = 1" : "";
-  return db
-    .prepare(
-      `SELECT * FROM announcements ${where} ORDER BY sort ASC, id ASC`,
-    )
-    .all() as Announcement[];
+  return all<Announcement>(
+    `SELECT * FROM announcements ${where} ORDER BY sort ASC, id ASC`,
+  );
 }
 
-export function getAnnouncement(id: number): Announcement | undefined {
-  return db.prepare("SELECT * FROM announcements WHERE id = ?").get(id) as
-    | Announcement
-    | undefined;
+export function getAnnouncement(id: number): Promise<Announcement | undefined> {
+  return one<Announcement>("SELECT * FROM announcements WHERE id = ?", [id]);
 }
 
-export function createAnnouncement(input: AnnouncementInput): number {
-  const info = db
-    .prepare(
-      `INSERT INTO announcements (tag, text, published)
-       VALUES (@tag, @text, @published)`,
-    )
-    .run({
-      tag: input.tag,
-      text: input.text,
-      published: bool(input.published),
-    });
-  return Number(info.lastInsertRowid);
+export function createAnnouncement(input: AnnouncementInput): Promise<number> {
+  return run(
+    `INSERT INTO announcements (tag, text, published) VALUES (?, ?, ?)`,
+    [input.tag, input.text, bool(input.published)],
+  );
 }
 
-export function updateAnnouncement(id: number, input: AnnouncementInput): void {
-  db.prepare(
-    `UPDATE announcements
-       SET tag = @tag, text = @text, published = @published
-     WHERE id = @id`,
-  ).run({
-    id,
-    tag: input.tag,
-    text: input.text,
-    published: bool(input.published),
-  });
+export async function updateAnnouncement(
+  id: number,
+  input: AnnouncementInput,
+): Promise<void> {
+  await run(
+    `UPDATE announcements SET tag = ?, text = ?, published = ? WHERE id = ?`,
+    [input.tag, input.text, bool(input.published), id],
+  );
 }
 
-export function deleteAnnouncement(id: number): void {
-  db.prepare("DELETE FROM announcements WHERE id = ?").run(id);
+export async function deleteAnnouncement(id: number): Promise<void> {
+  await run("DELETE FROM announcements WHERE id = ?", [id]);
 }
 
 /* ------------------------------ Members ------------------------------- */
 
 export function listMembers(
   opts: { search?: string; status?: MemberStatus } = {},
-): Member[] {
+): Promise<Member[]> {
   const where: string[] = [];
-  const params: unknown[] = [];
+  const args: InValue[] = [];
 
   if (opts.status) {
     where.push("status = ?");
-    params.push(opts.status);
+    args.push(opts.status);
   }
   const q = (opts.search ?? "").trim();
   if (q) {
     where.push("(full_name LIKE ? OR role LIKE ? OR email LIKE ? OR phone LIKE ?)");
     const like = `%${q}%`;
-    params.push(like, like, like, like);
+    args.push(like, like, like, like);
   }
 
   const clause = where.length ? `WHERE ${where.join(" AND ")}` : "";
-  return db
-    .prepare(
-      `SELECT * FROM members ${clause}
-        ORDER BY (status = 'pending') DESC, active DESC, full_name COLLATE NOCASE ASC`,
-    )
-    .all(...params) as Member[];
+  return all<Member>(
+    `SELECT * FROM members ${clause}
+      ORDER BY (status = 'pending') DESC, active DESC, full_name COLLATE NOCASE ASC`,
+    args,
+  );
 }
 
-export function countPendingMembers(): number {
-  return (
-    db
-      .prepare("SELECT COUNT(*) AS c FROM members WHERE status = 'pending'")
-      .get() as { c: number }
-  ).c;
+export function countPendingMembers(): Promise<number> {
+  return count("members", "WHERE status = 'pending'");
 }
 
-/** Public sign-up — always lands as a pending, inactive member for review. */
-export function registerMember(input: RegistrationInput): number {
-  const info = db
-    .prepare(
-      `INSERT INTO members (full_name, email, phone, address, notes, status, active)
-       VALUES (@full_name, @email, @phone, @address, @notes, 'pending', 0)`,
-    )
-    .run({
-      full_name: input.full_name,
-      email: input.email || null,
-      phone: input.phone || null,
-      address: input.address || null,
-      notes: input.notes || null,
-    });
-  return Number(info.lastInsertRowid);
+export function getMember(id: number): Promise<Member | undefined> {
+  return one<Member>("SELECT * FROM members WHERE id = ?", [id]);
 }
 
-export function approveMember(id: number): void {
-  db.prepare(
+export function createMember(input: MemberInput): Promise<number> {
+  return run(
+    `INSERT INTO members
+       (full_name, role, email, phone, address, birthdate, joined_date, notes, active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      input.full_name,
+      nn(input.role),
+      nn(input.email),
+      nn(input.phone),
+      nn(input.address),
+      nn(input.birthdate),
+      nn(input.joined_date),
+      nn(input.notes),
+      bool(input.active),
+    ],
+  );
+}
+
+export async function updateMember(id: number, input: MemberInput): Promise<void> {
+  await run(
+    `UPDATE members
+       SET full_name = ?, role = ?, email = ?, phone = ?, address = ?,
+           birthdate = ?, joined_date = ?, notes = ?, active = ?
+     WHERE id = ?`,
+    [
+      input.full_name,
+      nn(input.role),
+      nn(input.email),
+      nn(input.phone),
+      nn(input.address),
+      nn(input.birthdate),
+      nn(input.joined_date),
+      nn(input.notes),
+      bool(input.active),
+      id,
+    ],
+  );
+}
+
+export async function deleteMember(id: number): Promise<void> {
+  await run("DELETE FROM members WHERE id = ?", [id]);
+}
+
+export function registerMember(input: RegistrationInput): Promise<number> {
+  return run(
+    `INSERT INTO members (full_name, email, phone, address, notes, status, active)
+     VALUES (?, ?, ?, ?, ?, 'pending', 0)`,
+    [input.full_name, nn(input.email), nn(input.phone), nn(input.address), nn(input.notes)],
+  );
+}
+
+export async function approveMember(id: number): Promise<void> {
+  await run(
     `UPDATE members
        SET status = 'approved', active = 1,
            joined_date = COALESCE(joined_date, date('now','localtime'))
      WHERE id = ?`,
-  ).run(id);
+    [id],
+  );
 }
 
-export function rejectMember(id: number): void {
-  db.prepare(
-    "UPDATE members SET status = 'rejected', active = 0 WHERE id = ?",
-  ).run(id);
-}
-
-export function getMember(id: number): Member | undefined {
-  return db.prepare("SELECT * FROM members WHERE id = ?").get(id) as
-    | Member
-    | undefined;
-}
-
-export function createMember(input: MemberInput): number {
-  const info = db
-    .prepare(
-      `INSERT INTO members
-         (full_name, role, email, phone, address, birthdate, joined_date, notes, active)
-       VALUES
-         (@full_name, @role, @email, @phone, @address, @birthdate, @joined_date, @notes, @active)`,
-    )
-    .run(memberParams(input));
-  return Number(info.lastInsertRowid);
-}
-
-export function updateMember(id: number, input: MemberInput): void {
-  db.prepare(
-    `UPDATE members
-       SET full_name = @full_name, role = @role, email = @email, phone = @phone,
-           address = @address, birthdate = @birthdate, joined_date = @joined_date,
-           notes = @notes, active = @active
-     WHERE id = @id`,
-  ).run({ id, ...memberParams(input) });
-}
-
-export function deleteMember(id: number): void {
-  db.prepare("DELETE FROM members WHERE id = ?").run(id);
-}
-
-function memberParams(input: MemberInput) {
-  return {
-    full_name: input.full_name,
-    role: input.role || null,
-    email: input.email || null,
-    phone: input.phone || null,
-    address: input.address || null,
-    birthdate: input.birthdate || null,
-    joined_date: input.joined_date || null,
-    notes: input.notes || null,
-    active: bool(input.active),
-  };
+export async function rejectMember(id: number): Promise<void> {
+  await run("UPDATE members SET status = 'rejected', active = 0 WHERE id = ?", [id]);
 }
 
 /* -------------------------- Prayer requests --------------------------- */
 
 export function listPrayerRequests(
   opts: { status?: PrayerStatus } = {},
-): PrayerRequest[] {
+): Promise<PrayerRequest[]> {
   if (opts.status) {
-    return db
-      .prepare(
-        `SELECT * FROM prayer_requests WHERE status = ?
-          ORDER BY datetime(created_at) DESC, id DESC`,
-      )
-      .all(opts.status) as PrayerRequest[];
+    return all<PrayerRequest>(
+      `SELECT * FROM prayer_requests WHERE status = ?
+        ORDER BY datetime(created_at) DESC, id DESC`,
+      [opts.status],
+    );
   }
-  return db
-    .prepare(
-      `SELECT * FROM prayer_requests
-        ORDER BY (status = 'new') DESC, datetime(created_at) DESC, id DESC`,
-    )
-    .all() as PrayerRequest[];
-}
-
-export function getPrayerRequest(id: number): PrayerRequest | undefined {
-  return db.prepare("SELECT * FROM prayer_requests WHERE id = ?").get(id) as
-    | PrayerRequest
-    | undefined;
-}
-
-export function createPrayerRequest(input: PrayerInput): number {
-  const info = db
-    .prepare(
-      `INSERT INTO prayer_requests (name, email, phone, request)
-       VALUES (@name, @email, @phone, @request)`,
-    )
-    .run({
-      name: input.name || null,
-      email: input.email || null,
-      phone: input.phone || null,
-      request: input.request,
-    });
-  return Number(info.lastInsertRowid);
-}
-
-export function setPrayerStatus(id: number, status: PrayerStatus): void {
-  db.prepare("UPDATE prayer_requests SET status = ? WHERE id = ?").run(
-    status,
-    id,
+  return all<PrayerRequest>(
+    `SELECT * FROM prayer_requests
+      ORDER BY (status = 'new') DESC, datetime(created_at) DESC, id DESC`,
   );
 }
 
-export function deletePrayerRequest(id: number): void {
-  db.prepare("DELETE FROM prayer_requests WHERE id = ?").run(id);
+export function getPrayerRequest(id: number): Promise<PrayerRequest | undefined> {
+  return one<PrayerRequest>("SELECT * FROM prayer_requests WHERE id = ?", [id]);
 }
 
-export function countNewPrayers(): number {
-  return (
-    db
-      .prepare("SELECT COUNT(*) AS c FROM prayer_requests WHERE status = 'new'")
-      .get() as { c: number }
-  ).c;
+export function createPrayerRequest(input: PrayerInput): Promise<number> {
+  return run(
+    `INSERT INTO prayer_requests (name, email, phone, request) VALUES (?, ?, ?, ?)`,
+    [nn(input.name), nn(input.email), nn(input.phone), input.request],
+  );
+}
+
+export async function setPrayerStatus(id: number, status: PrayerStatus): Promise<void> {
+  await run("UPDATE prayer_requests SET status = ? WHERE id = ?", [status, id]);
+}
+
+export async function deletePrayerRequest(id: number): Promise<void> {
+  await run("DELETE FROM prayer_requests WHERE id = ?", [id]);
+}
+
+export function countNewPrayers(): Promise<number> {
+  return count("prayer_requests", "WHERE status = 'new'");
 }
 
 /* ------------------------------ Counts -------------------------------- */
 
-export function counts() {
-  const one = (t: string) =>
-    (db.prepare(`SELECT COUNT(*) AS c FROM ${t}`).get() as { c: number }).c;
-  return {
-    posts: one("posts"),
-    events: one("events"),
-    announcements: one("announcements"),
-    members: one("members"),
-    prayers: one("prayer_requests"),
-  };
+export async function counts() {
+  const [posts, events, announcements, members, prayers] = await Promise.all([
+    count("posts"),
+    count("events"),
+    count("announcements"),
+    count("members"),
+    count("prayer_requests"),
+  ]);
+  return { posts, events, announcements, members, prayers };
 }

@@ -57,8 +57,10 @@ export default async function PrayerInbox({
     status === "new" || status === "prayed" || status === "archived"
       ? status
       : undefined;
-  const requests = listPrayerRequests({ status: valid });
-  const newCount = countNewPrayers();
+  const [requests, newCount] = await Promise.all([
+    listPrayerRequests({ status: valid }),
+    countNewPrayers(),
+  ]);
 
   return (
     <>
